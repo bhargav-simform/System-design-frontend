@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Browser Internals — Interactive Explainer</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --surface-1: #151a23;
+    --surface-2: #1c222d;
+    --border: #2a313d;
+    --border-strong: #3a4352;
+    --text-primary: #e6e9ef;
+    --text-secondary: #a3adc2;
+    --text-muted: #6b7688;
+    --accent: #5b8dee;
+    --accent-bg: #16233d;
+    --danger: #e5555a;
+    --danger-bg: #3a1a1c;
+    --warning: #e2a63b;
+    --warning-bg: #3a2c14;
+    --success: #33b17a;
+    --success-bg: #12291f;
+    --radius: 8px;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-mono: "SF Mono", "JetBrains Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 40px 20px 80px;
+    line-height: 1.5;
+  }
+  h1 { font-size: 22px; font-weight: 600; margin: 0 0 4px; }
+  p.subtitle { color: var(--text-secondary); font-size: 14px; margin: 0 0 32px; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 24px; flex-wrap: wrap; }
+  .tabbtn {
+    flex: 1; min-width: 130px; padding: 10px 12px; font-size: 13px;
+    border-radius: var(--radius); border: 1px solid var(--border-strong);
+    background: transparent; color: var(--text-primary); cursor: pointer;
+    font-family: inherit; transition: background .15s, border-color .15s;
+  }
+  .tabbtn:hover { background: var(--surface-1); }
+  .tabbtn.active { background: var(--surface-1); border-color: var(--accent); }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .panel p.desc { font-size: 13px; color: var(--text-secondary); margin: 0 0 16px; }
+  button {
+    font-family: inherit; font-size: 13px; padding: 8px 14px;
+    border-radius: var(--radius); border: 1px solid var(--border-strong);
+    background: var(--surface-1); color: var(--text-primary); cursor: pointer;
+    transition: background .15s, border-color .15s;
+  }
+  button:hover { background: var(--surface-2); border-color: var(--accent); }
+  select {
+    font-family: inherit; font-size: 13px; padding: 8px 10px;
+    border-radius: var(--radius); border: 1px solid var(--border-strong);
+    background: var(--surface-1); color: var(--text-primary);
+  }
+  .box { background: var(--surface-1); border-radius: var(--radius); padding: 10px 12px; }
+  .chip {
+    font-size: 12px; font-family: var(--font-mono); background: var(--surface-2);
+    border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px;
+  }
+  .queue-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; margin-bottom: 16px; }
+  .queue-label { font-size: 12px; color: var(--text-muted); margin-bottom: 6px; }
+  .queue-box { min-height: 90px; background: var(--surface-1); border-radius: var(--radius); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .stage-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; margin-bottom: 16px; }
+  .stagebox { text-align: center; font-size: 13px; padding: 16px 4px; border-radius: var(--radius); background: var(--surface-1); color: var(--text-muted); transition: background .2s, color .2s; }
+  .stagebox.active { background: var(--danger-bg); color: var(--danger); }
+  .propbtn { font-size: 12px; padding: 7px 10px; }
+  .propbtn.active { border-color: var(--accent); }
+  .costbar-track { flex: 1; height: 8px; background: var(--surface-1); border-radius: 4px; overflow: hidden; }
+  .costbar-fill { height: 100%; width: 0%; transition: width .25s, background .25s; }
+  .bars { display: flex; align-items: flex-end; gap: 4px; height: 90px; background: var(--surface-1); border-radius: var(--radius); padding: 8px; }
+  .bar { border-radius: 3px 3px 0 0; }
+  .gc-row { display: flex; justify-content: center; align-items: center; gap: 48px; height: 150px; }
+  .gcnode {
+    width: 74px; height: 74px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-size: 13px; border: 2px solid var(--border-strong); background: var(--surface-1); transition: opacity .3s, border-style .3s;
+  }
+  .gcnode.root { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
+  .row { display: flex; gap: 8px; margin: 12px 0; align-items: center; }
+  .row > * { flex: 1; }
+  .leak-col { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: 1; }
+  .leak-col span { font-size: 11px; color: var(--text-muted); }
+</style>
+</head>
+<body>
+
+<h1>Browser internals — interactive explainer</h1>
+<p class="subtitle">Event loop, rendering pipeline, layout thrashing, garbage collection, and memory leaks. Click through each tab.</p>
+
+<div class="tabs">
+  <button class="tabbtn active" data-tab="loop">Event loop</button>
+  <button class="tabbtn" data-tab="pipe">Render pipeline</button>
+  <button class="tabbtn" data-tab="thrash">Layout thrashing</button>
+  <button class="tabbtn" data-tab="gc">GC & reachability</button>
+  <button class="tabbtn" data-tab="leak">Memory leaks</button>
+</div>
+
+<div id="panel-loop" class="panel active">
+  <p class="desc">Step through: sync code always runs first, then the whole microtask queue drains, then one macrotask runs.</p>
+  <div class="queue-grid">
+    <div><div class="queue-label">Call stack</div><div id="stack" class="queue-box"></div></div>
+    <div><div class="queue-label">Microtask queue</div><div id="micro" class="queue-box"></div></div>
+    <div><div class="queue-label">Macrotask queue</div><div id="macro" class="queue-box"></div></div>
+  </div>
+  <div class="row" style="justify-content:flex-start">
+    <button id="loop-next" style="flex:0 0 auto;min-width:100px">Next step</button>
+    <button id="loop-reset" style="flex:0 0 auto">Reset</button>
+    <span id="loop-step-label" style="font-size:13px;color:var(--text-secondary);flex:1">Step 0 of 6</span>
+  </div>
+  <div id="loop-log" class="box" style="font-size:13px;min-height:24px;white-space:pre-line">Console output will appear here.</div>
+</div>
+
+<div id="panel-pipe" class="panel">
+  <p class="desc">Click a CSS property to see which pipeline stages it triggers.</p>
+  <div class="row" style="flex-wrap:wrap">
+    <button class="propbtn" data-cost="3" data-stages="style,layout,paint,composite">width / height</button>
+    <button class="propbtn" data-cost="3" data-stages="style,layout,paint,composite">top / left / margin</button>
+    <button class="propbtn" data-cost="2" data-stages="style,paint,composite">color / background</button>
+    <button class="propbtn" data-cost="2" data-stages="style,paint,composite">box-shadow</button>
+    <button class="propbtn" data-cost="1" data-stages="composite">transform</button>
+    <button class="propbtn" data-cost="1" data-stages="composite">opacity</button>
+  </div>
+  <div class="stage-grid">
+    <div class="stagebox" data-stage="style">Style</div>
+    <div class="stagebox" data-stage="layout">Layout</div>
+    <div class="stagebox" data-stage="paint">Paint</div>
+    <div class="stagebox" data-stage="composite">Composite</div>
+  </div>
+  <div class="row" style="align-items:center">
+    <span style="font-size:12px;color:var(--text-muted);flex:0 0 70px">Frame cost</span>
+    <div class="costbar-track"><div id="costbar" class="costbar-fill"></div></div>
+    <span id="costlabel" style="font-size:12px;color:var(--text-secondary);flex:0 0 80px;text-align:right">select one</span>
+  </div>
+</div>
+
+<div id="panel-thrash" class="panel">
+  <p class="desc">Same DOM update, two orderings. Bad interleaves reads and writes; good batches all reads then all writes.</p>
+  <div class="row">
+    <button id="thrash-bad">Run interleaved (bad)</button>
+    <button id="thrash-good">Run batched (good)</button>
+  </div>
+  <div class="queue-label">Forced layout events per frame</div>
+  <div id="thrash-bars" class="bars"></div>
+  <p id="thrash-summary" style="font-size:13px;color:var(--text-secondary);margin-top:12px">Pick a run to compare forced layout counts.</p>
+</div>
+
+<div id="panel-gc" class="panel">
+  <p class="desc">Two objects hold references to each other. Cutting the outside references makes them unreachable from root, even though the cycle between them remains.</p>
+  <div class="gc-row">
+    <div class="gcnode root">Root</div>
+    <div id="node-a" class="gcnode">objA</div>
+    <div id="node-b" class="gcnode">objB</div>
+  </div>
+  <div class="row">
+    <button id="gc-cut">Set objA = null; objB = null</button>
+    <button id="gc-reset">Reset</button>
+  </div>
+  <p id="gc-log" style="font-size:13px;color:var(--text-secondary)">Both objects are reachable from root and from each other.</p>
+</div>
+
+<div id="panel-leak" class="panel">
+  <p class="desc">Simulate mounting and unmounting a component 5 times. Toggle whether cleanup runs, and watch the heap.</p>
+  <div class="row" style="align-items:center">
+    <span style="font-size:13px;flex:0 0 auto">Pattern</span>
+    <select id="leak-pattern">
+      <option value="listener">Event listener not removed</option>
+      <option value="timer">Interval not cleared</option>
+      <option value="detached">Detached DOM node cached</option>
+    </select>
+  </div>
+  <div class="row">
+    <button id="leak-bad">Mount / unmount x5 (no cleanup)</button>
+    <button id="leak-good">Mount / unmount x5 (with cleanup)</button>
+    <button id="leak-reset" style="flex:0 0 auto">Reset</button>
+  </div>
+  <div class="queue-label">Retained instances on heap</div>
+  <div id="leak-bars" class="bars"></div>
+  <p id="leak-summary" style="font-size:13px;color:var(--text-secondary);margin-top:12px">Pick a pattern and run a scenario.</p>
+</div>
+
+<script>
+document.querySelectorAll('.tabbtn').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    document.querySelectorAll('.tabbtn').forEach(function(b){b.classList.remove('active');});
+    document.querySelectorAll('.panel').forEach(function(p){p.classList.remove('active');});
+    btn.classList.add('active');
+    document.getElementById('panel-'+btn.dataset.tab).classList.add('active');
+  });
+});
+
+var loopSteps = [
+  {loc:'stack', text:"console.log('1: sync')", console:'1: sync'},
+  {loc:'micro', text:"Promise.then(...)", console:null},
+  {loc:'macro', text:"setTimeout(...)", console:null},
+  {loc:'stack', text:"console.log('5: sync')", console:'1: sync\n5: sync'},
+  {loc:'drain-micro', text:"drain microtasks", console:'1: sync\n5: sync\n3: microtask (promise)'},
+  {loc:'run-macro', text:"run one macrotask", console:'1: sync\n5: sync\n3: microtask (promise)\n2: macrotask (setTimeout)'}
+];
+var stepIdx = 0;
+function renderLoop(){
+  var stackEl=document.getElementById('stack'), microEl=document.getElementById('micro'), macroEl=document.getElementById('macro');
+  stackEl.innerHTML=''; microEl.innerHTML=''; macroEl.innerHTML='';
+  for(var i=0;i<stepIdx;i++){
+    var s=loopSteps[i];
+    if(s.loc==='stack'){ var d=document.createElement('div'); d.className='chip'; d.textContent=s.text; stackEl.appendChild(d); }
+    if(s.loc==='micro'){ var d=document.createElement('div'); d.className='chip'; d.textContent=s.text; microEl.appendChild(d); }
+    if(s.loc==='macro'){ var d=document.createElement('div'); d.className='chip'; d.textContent=s.text; macroEl.appendChild(d); }
+    if(s.loc==='drain-micro'){ microEl.innerHTML=''; }
+    if(s.loc==='run-macro'){ macroEl.innerHTML=''; }
+  }
+  document.getElementById('loop-step-label').textContent='Step '+stepIdx+' of '+loopSteps.length;
+  var last = stepIdx>0 ? loopSteps[stepIdx-1].console : null;
+  document.getElementById('loop-log').textContent = last ? last : 'Console output will appear here.';
+}
+document.getElementById('loop-next').addEventListener('click', function(){
+  if(stepIdx<loopSteps.length) stepIdx++;
+  renderLoop();
+});
+document.getElementById('loop-reset').addEventListener('click', function(){ stepIdx=0; renderLoop(); });
+renderLoop();
+
+document.querySelectorAll('.propbtn').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    document.querySelectorAll('.propbtn').forEach(function(b){b.classList.remove('active');});
+    btn.classList.add('active');
+    var stages = btn.dataset.stages.split(',');
+    document.querySelectorAll('.stagebox').forEach(function(box){
+      var active = stages.indexOf(box.dataset.stage)>-1;
+      box.classList.toggle('active', active);
+    });
+    var cost = parseInt(btn.dataset.cost,10);
+    var pct = cost*33;
+    var bar = document.getElementById('costbar');
+    bar.style.width = pct+'%';
+    bar.style.background = cost===3 ? 'var(--danger)' : (cost===2 ? 'var(--warning)' : 'var(--success)');
+    var labels = {1:'cheap (GPU)',2:'medium',3:'expensive'};
+    document.getElementById('costlabel').textContent = labels[cost];
+  });
+});
+
+function runThrash(bad){
+  var bars = document.getElementById('thrash-bars');
+  bars.innerHTML='';
+  var forced = bad ? [8,7,8,9,7,8,8,9,7,8] : [0,0,1,0,0,0,1,0,0,0];
+  var maxV = 9;
+  for(var i=0;i<forced.length;i++){
+    var h = Math.max(4, (forced[i]/maxV)*74);
+    var bar = document.createElement('div');
+    bar.className='bar';
+    bar.style.width='9%';
+    bar.style.height=h+'px';
+    bar.style.background= forced[i]>2 ? 'var(--danger)' : 'var(--success)';
+    bars.appendChild(bar);
+  }
+  var total = forced.reduce(function(a,b){return a+b;},0);
+  document.getElementById('thrash-summary').textContent =
+    (bad ? 'Interleaved reads/writes: ' : 'Batched reads then writes: ') + total + ' forced synchronous layouts across ' + forced.length + ' frames.';
+}
+document.getElementById('thrash-bad').addEventListener('click', function(){ runThrash(true); });
+document.getElementById('thrash-good').addEventListener('click', function(){ runThrash(false); });
+
+document.getElementById('gc-cut').addEventListener('click', function(){
+  var a=document.getElementById('node-a'), b=document.getElementById('node-b');
+  a.style.opacity='0.25'; b.style.opacity='0.25';
+  a.style.borderStyle='dashed'; b.style.borderStyle='dashed';
+  document.getElementById('gc-log').textContent = 'objA and objB still reference each other, but neither is reachable from root anymore. Mark-and-sweep collects both on the next GC pass.';
+});
+document.getElementById('gc-reset').addEventListener('click', function(){
+  var a=document.getElementById('node-a'), b=document.getElementById('node-b');
+  a.style.opacity='1'; b.style.opacity='1';
+  a.style.borderStyle='solid'; b.style.borderStyle='solid';
+  document.getElementById('gc-log').textContent = 'Both objects are reachable from root and from each other.';
+});
+
+var leakLabels = {
+  listener: {bad:'window.addEventListener never removed on unmount', good:'removeEventListener runs in cleanup'},
+  timer: {bad:'setInterval never cleared on unmount', good:'clearInterval runs in cleanup'},
+  detached: {bad:'Removed DOM node stays cached in a Map', good:'Cache entry deleted alongside the node'}
+};
+function renderLeakBars(counts){
+  var bars = document.getElementById('leak-bars');
+  bars.innerHTML='';
+  var maxV = 5;
+  counts.forEach(function(c){
+    var col = document.createElement('div');
+    col.className='leak-col';
+    var bar = document.createElement('div');
+    bar.className='bar';
+    var h = Math.max(4, (c/maxV)*60);
+    bar.style.width='100%';
+    bar.style.height=h+'px';
+    bar.style.background= c>1 ? 'var(--danger)' : 'var(--success)';
+    var lbl = document.createElement('span');
+    lbl.textContent=c;
+    col.appendChild(bar); col.appendChild(lbl);
+    bars.appendChild(col);
+  });
+}
+function runLeak(bad){
+  var pattern = document.getElementById('leak-pattern').value;
+  var counts = bad ? [1,2,3,4,5] : [0,0,0,0,0];
+  renderLeakBars(counts);
+  var info = leakLabels[pattern];
+  document.getElementById('leak-summary').textContent = bad
+    ? 'After 5 mount/unmount cycles: ' + info.bad + '. Retained instances climb linearly and never drop.'
+    : 'After 5 mount/unmount cycles: ' + info.good + '. Retained instances return to 0 each time.';
+}
+document.getElementById('leak-bad').addEventListener('click', function(){ runLeak(true); });
+document.getElementById('leak-good').addEventListener('click', function(){ runLeak(false); });
+document.getElementById('leak-reset').addEventListener('click', function(){ renderLeakBars([0,0,0,0,0]); document.getElementById('leak-summary').textContent='Pick a pattern and run a scenario.'; });
+renderLeakBars([0,0,0,0,0]);
+</script>
+
+</body>
+</html>
