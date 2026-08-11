@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Lighthouse test — Memory leak (mount/unmount churn)</title>
+<style>
+  html,body{margin:0;background:#0d1117;color:#e7ebf3;font:14px/1.5 -apple-system,Segoe UI,Roboto,sans-serif}
+  #info{padding:14px 20px}
+  #count{font-family:monospace;font-size:22px}
+</style>
+</head>
+<body>
+  <div id="info">
+    <b>Memory leak stress — active mode: <span id="mode">?</span></b><br/>
+    Mounts and unmounts a 5,000-node widget 40 times on load (with a big payload closed over
+    by its resize handler). Watch DevTools → Performance Monitor → JS heap size while it runs,
+    or take a heap snapshot before/after. Swap the active block below and re-run to compare.<br/>
+    Cycles completed: <span id="count">0</span>/40
+  </div>
+
+  <script>
+    const cache = {};
+    let cycle = 0;
+    const countEl = document.getElementById('count');
+
+    function makeWidget() {
+      const host = document.createElement('div');
+      host.style.cssText = 'position:absolute;left:-9999px;';
+      const bigPayload = new Array(5000).fill(0).map((_, i) => ({ i, data: 'x'.repeat(200) }));
+      for (let i = 0; i < 5000; i++) {
+        const d = document.createElement('div');
+        d.textContent = 'node ' + i;
+        host.appendChild(d);
+      }
+      document.body.appendChild(host);
+      return { host, bigPayload };
+    }
+
+    // ============================================================
+    // BAD — active. Listener is never removed and the host reference stays
+    // cached after removal, so the whole subtree + closure stay reachable.
+    // ============================================================
+    document.getElementById('mode').textContent = 'BAD (no cleanup)';
+    function runBad() {
+      const { host, bigPayload } = makeWidget();
+      const onResize = () => bigPayload.length; // closure keeps bigPayload alive
+      window.addEventListener('resize', onResize);
+      cache['widget-' + cycle] = host; // cached ref — host.remove() below won't free it
+      host.remove();
+      cycle++;
+      countEl.textContent = cycle;
+      if (cycle < 40) requestAnimationFrame(runBad);
+    }
+    requestAnimationFrame(runBad);
+
+    // ============================================================
+    // GOOD — comment out the block above and uncomment this one instead.
+    // Listener removed, no cache entry kept — nothing outlives the cycle.
+    // ============================================================
+    // document.getElementById('mode').textContent = 'GOOD (cleaned up)';
+    // function runGood() {
+    //   const { host, bigPayload } = makeWidget();
+    //   const onResize = () => bigPayload.length;
+    //   window.addEventListener('resize', onResize);
+    //   window.removeEventListener('resize', onResize);
+    //   host.remove();
+    //   cycle++;
+    //   countEl.textContent = cycle;
+    //   if (cycle < 40) requestAnimationFrame(runGood);
+    // }
+    // requestAnimationFrame(runGood);
+  </script>
+</body>
+</html>

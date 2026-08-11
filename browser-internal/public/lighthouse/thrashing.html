@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Lighthouse test — Layout thrashing</title>
+<style>
+  html,body{margin:0;background:#0d1117;color:#e7ebf3;font:14px/1.5 -apple-system,Segoe UI,Roboto,sans-serif}
+  #stage{display:flex;align-items:flex-end;gap:1px;flex-wrap:wrap;height:400px;overflow:hidden;background:#141a23;border-bottom:1px solid #232c39;padding:8px}
+  .bar{width:3px;background:#3d5aff;flex-shrink:0}
+  #info{padding:14px 20px}
+</style>
+</head>
+<body>
+  <div id="info">
+    <b>Layout thrashing stress — active mode: <span id="mode">?</span></b><br/>
+    100,0 bars get resized on every animation frame for 4 seconds on load. Run Lighthouse
+    against this URL, then swap the active block below and re-run.
+  </div>
+  <div id="stage"></div>
+
+  <script>
+    const N = 1000;
+    const stage = document.getElementById('stage');
+    const bars = [];
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < N; i++) {
+      const el = document.createElement('div');
+      el.className = 'bar';
+      el.style.height = (10 + (i % 20)) + 'px';
+      frag.appendChild(el);
+      bars.push(el);
+    }
+    stage.appendChild(frag);
+
+    // ============================================================
+    // BAD — active. Read (offsetHeight) then write (style.height) per element,
+    // interleaved, forcing a synchronous layout on every single iteration.
+    // ============================================================
+    // document.getElementById('mode').textContent = 'BAD (interleaved read/write)';
+    // function frameBad(t) {
+    //   for (let i = 0; i < bars.length; i++) {
+    //     const h = bars[i].offsetHeight; // READ — forces layout if dirty
+    //     bars[i].style.height = ((h % 30) + 8) + 'px'; // WRITE — dirties layout again
+    //   }
+    //   if (t < 4000) requestAnimationFrame(frameBad);
+    // }
+    // requestAnimationFrame((t0) => requestAnimationFrame((t) => frameBad(t - t0)));
+
+    // ============================================================
+    // GOOD — comment out the block above and uncomment this one instead.
+    // Batch all reads first, then all writes — one layout per frame, not N.
+    // ============================================================
+    document.getElementById('mode').textContent = 'GOOD (batched read/write)';
+    function frameGood(t) {
+      const heights = bars.map((b) => b.offsetHeight); // all READS first
+      bars.forEach((b, i) => (b.style.height = ((heights[i] % 30) + 8) + 'px')); // all WRITES after
+      if (t < 4000) requestAnimationFrame(frameGood);
+    }
+    requestAnimationFrame((t0) => requestAnimationFrame((t) => frameGood(t - t0)));
+  </script>
+</body>
+</html>

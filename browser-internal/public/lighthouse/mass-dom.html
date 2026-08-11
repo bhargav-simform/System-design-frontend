@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Lighthouse test — Mass DOM update</title>
+<style>
+  html,body{margin:0;background:#0d1117;color:#e7ebf3;font:14px/1.5 -apple-system,Segoe UI,Roboto,sans-serif}
+  #stage{display:grid;grid-template-columns:repeat(auto-fill,minmax(10px,1fr));grid-auto-rows:10px;gap:2px;height:400px;overflow:hidden;background:#141a23;border-bottom:1px solid #232c39;padding:6px}
+  .cell{border-radius:2px;background:#232c39}
+  #info{padding:14px 20px}
+</style>
+</head>
+<body>
+  <div id="info">
+    <b>Mass DOM update stress — active mode: <span id="mode">?</span></b><br/>
+    100,000 cells recolor every frame for 4 seconds on load. Run Lighthouse against this URL,
+    then swap the active block below and re-run.
+  </div>
+  <div id="stage"></div>
+
+  <script>
+    const N = 100000;
+    const stage = document.getElementById('stage');
+    const cells = [];
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < N; i++) {
+      const el = document.createElement('div');
+      el.className = 'cell';
+      frag.appendChild(el);
+      cells.push(el);
+    }
+    stage.appendChild(frag);
+
+    // ============================================================
+    // BAD — active. Forces a layout read-back (offsetTop) after every write,
+    // so the browser can never batch the paint work across the loop.
+    // ============================================================
+    // document.getElementById('mode').textContent = 'BAD (forced read-back per node)';
+    // function frameBad(t) {
+    //   for (let i = 0; i < cells.length; i++) {
+    //     cells[i].style.background = `hsl(${(t / 5 + i * 4) % 360}, 70%, 55%)`;
+    //     void cells[i].offsetTop; // forces layout NOW, per node
+    //   }
+    //   if (t < 4000) requestAnimationFrame(frameBad);
+    // }
+    // requestAnimationFrame((t0) => requestAnimationFrame((t) => frameBad(t - t0)));
+
+    // ============================================================
+    // GOOD — comment out the block above and uncomment this one instead.
+    // Pure writes, no forced read-back — the browser batches the whole pass.
+    // ============================================================
+    document.getElementById('mode').textContent = 'GOOD (write-only batch)';
+    function frameGood(t) {
+      for (let i = 0; i < cells.length; i++) {
+        cells[i].style.background = `hsl(${(t / 5 + i * 4) % 360}, 70%, 55%)`;
+      }
+      if (t < 4000) requestAnimationFrame(frameGood);
+    }
+    requestAnimationFrame((t0) => requestAnimationFrame((t) => frameGood(t - t0)));
+  </script>
+</body>
+</html>

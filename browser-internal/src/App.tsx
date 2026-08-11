@@ -7,6 +7,8 @@ import CompositorRace from './stations/CompositorRace';
 import Virtualization from './stations/Virtualization';
 import GarbageCollection from './stations/GarbageCollection';
 import MemoryLeaks from './stations/MemoryLeaks';
+import ComparisonLab from './stations/ComparisonLab';
+import LighthouseKit from './stations/LighthouseKit';
 import InterviewTemplate from './stations/InterviewTemplate';
 
 const STATIONS = [
@@ -17,6 +19,8 @@ const STATIONS = [
   { id: 'virtual', label: 'List virtualization', Component: Virtualization },
   { id: 'gc', label: 'Garbage collection', Component: GarbageCollection },
   { id: 'leaks', label: 'Memory leaks', Component: MemoryLeaks },
+  { id: 'compare', label: 'Live comparison lab', Component: ComparisonLab },
+  { id: 'lighthouse', label: 'Lighthouse kit', Component: LighthouseKit },
   { id: 'template', label: 'Interview template', Component: InterviewTemplate },
 ] as const;
 

@@ -426,3 +426,85 @@ canvas {
   flex-wrap: wrap;
   margin-bottom: 14px;
 }
+
+/* ---------------- Live comparison lab ---------------- */
+.toggle-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ink-soft);
+  cursor: pointer;
+  user-select: none;
+}
+.toggle-inline input {
+  accent-color: var(--accent);
+  width: 15px;
+  height: 15px;
+}
+
+.demo-select {
+  font-family: 'Inter', sans-serif;
+  font-weight: 600;
+  font-size: 13.5px;
+  padding: 8px 12px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.stat-row.compact {
+  gap: 16px;
+  margin-top: 10px;
+}
+.stat-row.compact .stat {
+  min-width: 70px;
+}
+.stat-row.compact .num {
+  font-size: 19px;
+}
+
+.box.mini {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+}
+
+.thrash-host {
+  height: 140px;
+  background: var(--paper);
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  padding: 8px;
+  display: flex;
+  align-items: flex-end;
+  gap: 1px;
+  flex-wrap: wrap;
+  align-content: flex-start;
+}
+.thrash-bar {
+  width: 3px;
+  background: #3d5aff;
+  flex-shrink: 0;
+}
+
+.mass-host {
+  height: 160px;
+  background: var(--paper);
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  padding: 6px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10px, 1fr));
+  grid-auto-rows: 10px;
+  gap: 2px;
+}
+.mass-cell {
+  border-radius: 2px;
+  background: var(--line);
+}
