@@ -109,6 +109,55 @@ function runGood() {
 }
 requestAnimationFrame(runGood);`,
   },
+  {
+    id: 'listeners',
+    title: 'Event listener bloat',
+    path: '/lighthouse/listeners.html',
+    desc: '2,000 cells rebuilt 10 times on load. A listener per cell per rebuild piles up closures and DOM refs; one delegated listener on the container never grows.',
+    bad: `document.getElementById('mode').textContent = 'BAD (per-node listeners, no cleanup)';
+function buildBad(round) {
+  stage.innerHTML = '';
+  const bigPayload = new Array(2000).fill('round-' + round);
+  for (let i = 0; i < N; i++) {
+    const el = document.createElement('div');
+    el.className = 'cell';
+    el.addEventListener('click', () => {
+      el.classList.add('hit');
+      void bigPayload.length; // closure keeps bigPayload alive per cell
+    });
+    stage.appendChild(el);
+  }
+}
+let roundBad = 0;
+function runBad() {
+  buildBad(roundBad);
+  roundBad++;
+  if (roundBad < ROUNDS) requestAnimationFrame(runBad);
+}
+requestAnimationFrame(runBad);`,
+    good: `document.getElementById('mode').textContent = 'GOOD (delegated listener)';
+function buildGood(round) {
+  stage.innerHTML = '';
+  const bigPayload = new Array(2000).fill('round-' + round);
+  void bigPayload.length;
+  for (let i = 0; i < N; i++) {
+    const el = document.createElement('div');
+    el.className = 'cell';
+    stage.appendChild(el);
+  }
+}
+function onStageClick(e) {
+  if (e.target.classList.contains('cell')) e.target.classList.add('hit');
+}
+stage.addEventListener('click', onStageClick);
+let roundGood = 0;
+function runGood() {
+  buildGood(roundGood);
+  roundGood++;
+  if (roundGood < ROUNDS) requestAnimationFrame(runGood);
+}
+requestAnimationFrame(runGood);`,
+  },
 ];
 
 export default function LighthouseKit() {

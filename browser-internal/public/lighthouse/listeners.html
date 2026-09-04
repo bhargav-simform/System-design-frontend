@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Lighthouse test — Event listener bloat</title>
+<style>
+  html,body{margin:0;background:#0d1117;color:#e7ebf3;font:14px/1.5 -apple-system,Segoe UI,Roboto,sans-serif}
+  #stage{display:flex;flex-wrap:wrap;gap:4px;height:400px;overflow:auto;background:#141a23;border-bottom:1px solid #232c39;padding:8px}
+  .cell{width:36px;height:36px;background:#3d5aff;border-radius:4px;flex-shrink:0}
+  .cell.hit{background:#2ecc71}
+  #info{padding:14px 20px}
+</style>
+</head>
+<body>
+  <div id="info">
+    <b>Event listener stress — active mode: <span id="mode">?</span></b><br/>
+    2,000 cells are rebuilt 10 times on load. Run Lighthouse against this URL, then swap
+    the active block below and re-run.
+  </div>
+  <div id="stage"></div>
+
+  <script>
+    const N = 2000;
+    const ROUNDS = 10;
+    const stage = document.getElementById('stage');
+
+    // ============================================================
+    // BAD — active. One click listener per cell, per rebuild round.
+    // Old cells are discarded via innerHTML='' without removing their
+    // listeners first, so each round's closures + DOM refs pile up.
+    // ============================================================
+    document.getElementById('mode').textContent = 'BAD (per-node listeners, no cleanup)';
+    function buildBad(round) {
+      stage.innerHTML = '';
+      const bigPayload = new Array(2000).fill('round-' + round);
+      for (let i = 0; i < N; i++) {
+        const el = document.createElement('div');
+        el.className = 'cell';
+        el.addEventListener('click', () => {
+          el.classList.add('hit');
+          void bigPayload.length; // closure keeps bigPayload alive per cell
+        });
+        stage.appendChild(el);
+      }
+    }
+    let roundBad = 0;
+    function runBad() {
+      buildBad(roundBad);
+      roundBad++;
+      if (roundBad < ROUNDS) requestAnimationFrame(runBad);
+    }
+    requestAnimationFrame(runBad);
+
+    // ============================================================
+    // GOOD — comment out the block above and uncomment this one instead.
+    // One delegated listener on the container, attached once. Rebuilding
+    // cells never adds or leaks per-node listeners or closures.
+    // ============================================================
+    // document.getElementById('mode').textContent = 'GOOD (delegated listener)';
+    // function buildGood(round) {
+    //   stage.innerHTML = '';
+    //   const bigPayload = new Array(2000).fill('round-' + round);
+    //   void bigPayload.length;
+    //   for (let i = 0; i < N; i++) {
+    //     const el = document.createElement('div');
+    //     el.className = 'cell';
+    //     stage.appendChild(el);
+    //   }
+    // }
+    // function onStageClick(e) {
+    //   if (e.target.classList.contains('cell')) e.target.classList.add('hit');
+    // }
+    // stage.addEventListener('click', onStageClick);
+    // let roundGood = 0;
+    // function runGood() {
+    //   buildGood(roundGood);
+    //   roundGood++;
+    //   if (roundGood < ROUNDS) requestAnimationFrame(runGood);
+    // }
+    // requestAnimationFrame(runGood);
+  </script>
+</body>
+</html>
